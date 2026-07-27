@@ -52,11 +52,20 @@ internal class Program
         _window.Load += OnLoad;
         _window.Update += OnUpdate;
         _window.Render += OnRender;
-        _window.FramebufferResize += OnFrameBufferSize;
+        _window.FramebufferResize += OnFrameBufferResize;
+        _window.Resize += OnWindowResize;
         _window.Closing += OnWindowClosing;
 
         _window.Run();
         _window.Dispose();
+    }
+
+    private static void OnWindowResize(Vector2D<int> d)
+    {
+        AppWindowState.WindowWidth = (uint)d.X;
+        AppWindowState.WindowHeight = (uint)d.Y;
+
+        _layout = CalculateMainLayout();
     }
 
     private static void OnWindowClosing()
@@ -67,14 +76,9 @@ internal class Program
         _gl?.Dispose();
     }
 
-    private static void OnFrameBufferSize(Vector2D<int> d)
+    private static void OnFrameBufferResize(Vector2D<int> d)
     {
-        //_gl.Viewport(d);
-
-        AppWindowState.WindowWidth = (uint)d.X;
-        AppWindowState.WindowHeight = (uint)d.Y;
-
-        _layout = CalculateMainLayout();
+        _gl.Viewport(0, 0, (uint)d.X, (uint)d.Y);
     }
 
     private static void OnLoad()
@@ -120,7 +124,7 @@ internal class Program
         _controller.Update((float)deltaTime);
 
         _gl.BindFramebuffer(FramebufferTarget.Framebuffer, 0);
-        _gl.Viewport(0, 0, AppWindowState.WindowWidth, AppWindowState.WindowHeight);
+        _gl.Viewport(0, 0, (uint)_window.FramebufferSize.X, (uint)_window.FramebufferSize.Y);
         _gl.Clear(
             ClearBufferMask.ColorBufferBit
                 | ClearBufferMask.DepthBufferBit

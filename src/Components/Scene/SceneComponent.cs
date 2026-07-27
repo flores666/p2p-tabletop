@@ -7,32 +7,8 @@ namespace P2PVTT.Components.Scene;
 public sealed class SceneComponent : IDisposable
 {
     private readonly GL _gl;
+    private readonly Circle _circle;
 
-    private const string _fragmentShaderCode = """
-            #version 330 core
-
-            out vec4 FragColor;
-
-            void main()
-            {
-                // RGBA format (Red, Green, Blue, Alpha)
-                FragColor = vec4(1.0f, 0.5f, 0.2f, 1.0f); 
-            }
-        """;
-    private const string _vertexShaderCode = """
-        #version 330 core
-
-        // Input vertex position data from Vertex Buffer Object (VBO)
-        layout (location = 0) in vec3 aPos;
-
-        void main() {
-            // Convert vec3 position to vec4 clip space coordinates
-            gl_Position = vec4(aPos, 1.0);
-        }
-        """;
-
-    private uint _fragmentShader;
-    private uint _shaderProgram;
     private uint _sceneFramebuffer;
     private uint _sceneColorTexture;
     private uint _sceneRenderBufferObject;
@@ -40,14 +16,11 @@ public sealed class SceneComponent : IDisposable
     private bool _disposed;
     private uint _frameWidth;
     private uint _frameHeight;
-    private uint _vertexShader;
-    private uint _vbo;
-    private uint _vao;
-    private uint _ebo;
 
     public SceneComponent(GL gl)
     {
         _gl = gl;
+        _circle = new Circle(gl, 0, 0, 1, new Vector4(1, 1, 1, 1));
     }
 
     public void Render(int width, int height, int x, int y)
@@ -90,8 +63,6 @@ public sealed class SceneComponent : IDisposable
 
     private void DrawScene(uint width, uint height)
     {
-        _gl.UseProgram(_shaderProgram);
-
         _gl.BindFramebuffer(GLEnum.Framebuffer, _sceneFramebuffer);
         _gl.Viewport(0, 0, width, height);
 
@@ -102,114 +73,21 @@ public sealed class SceneComponent : IDisposable
                 | ClearBufferMask.StencilBufferBit
         );
 
-        _gl.BindVertexArray(_vao);
+        _circle.Draw();
 
-        unsafe
-        {
-            _gl.DrawElements(GLEnum.Triangles, 6, GLEnum.UnsignedInt, null);
-        }
-
-        _gl.BindVertexArray(0);
         _gl.BindFramebuffer(GLEnum.Framebuffer, 0);
     }
 
-    private void InitializeShaders()
+    private void UpdateProjectionMatrix(uint width, uint height)
     {
-        _fragmentShader = _gl.CreateShader(GLEnum.FragmentShader);
-        _gl.ShaderSource(_fragmentShader, _fragmentShaderCode);
-        _gl.CompileShader(_fragmentShader);
-
-        var shaderLog = _gl.GetShaderInfoLog(_fragmentShader);
-        if (!string.IsNullOrEmpty(shaderLog))
-            Console.WriteLine("SHADER LOG: " + shaderLog);
-
-        _vertexShader = _gl.CreateShader(GLEnum.VertexShader);
-        _gl.ShaderSource(_vertexShader, _vertexShaderCode);
-        _gl.CompileShader(_vertexShader);
-
-        shaderLog = _gl.GetShaderInfoLog(_vertexShader);
-        if (!string.IsNullOrEmpty(shaderLog))
-            Console.WriteLine("SHADER LOG: " + shaderLog);
-
-        _shaderProgram = _gl.CreateProgram();
-        _gl.AttachShader(_shaderProgram, _fragmentShader);
-        _gl.AttachShader(_shaderProgram, _vertexShader);
-
-        _gl.LinkProgram(_shaderProgram);
-
-        _gl.GetProgram(_shaderProgram, GLEnum.LinkStatus, out int linkStatus);
-
-        Console.WriteLine($"Program link status: {linkStatus}");
-        var pLog = _gl.GetProgramInfoLog(_shaderProgram);
-        if (!string.IsNullOrEmpty(pLog))
-            Console.WriteLine($"Program log: {pLog}");
-
-        _gl.DeleteShader(_fragmentShader);
-        _gl.DeleteShader(_vertexShader);
-    }
-
-    private void CreateShapes()
-    {
-        float[] vertices =
-        {
-            0.5f,
-            0.5f,
-            0.0f, // Vertex 0: Top-Right
-            0.5f,
-            -0.5f,
-            0.0f, // Vertex 1: Bottom-Right
-            -0.5f,
-            -0.5f,
-            0.0f, // Vertex 2: Bottom-Left
-            -0.5f,
-            0.5f,
-            0.0f, // Vertex 3: Top-Left
-        };
-
-        uint[] indices =
-        {
-            0,
-            1,
-            3, // First Triangle (Top-Right, Bottom-Right, Top-Left)
-            1,
-            2,
-            3, // Second Triangle (Bottom-Right, Bottom-Left, Top-Left)
-        };
-
-        _gl.GenVertexArrays(1, out _vao);
-        _gl.GenBuffers(1, out _vbo);
-        _gl.GenBuffers(1, out _ebo);
-
-        _gl.BindVertexArray(_vao);
-
-        _gl.BindBuffer(GLEnum.ArrayBuffer, _vbo);
-        _gl.BufferData<float>(
-            GLEnum.ArrayBuffer,
-            sizeof(float) * (uint)vertices.Length,
-            vertices.AsSpan(),
-            GLEnum.StaticDraw
+        var projectionMatrix = Matrix4x4.CreatePerspectiveFieldOfView(
+            Single.DegreesToRadians(90),
+            (float)width / height,
+            0.1f,
+            40f
         );
 
-        _gl.GetBufferParameter(GLEnum.ArrayBuffer, GLEnum.BufferSize, out int vboSize);
-        _gl.BindBuffer(GLEnum.ElementArrayBuffer, _ebo);
-        _gl.BufferData<uint>(
-            GLEnum.ElementArrayBuffer,
-            sizeof(uint) * (uint)indices.Length,
-            indices.AsSpan(),
-            GLEnum.StaticDraw
-        );
-
-        _gl.GetBufferParameter(GLEnum.ElementArrayBuffer, GLEnum.BufferSize, out int eboSize);
-
-        Console.WriteLine($"VBO size: {vboSize}");
-        Console.WriteLine($"EBO size: {eboSize}");
-
-        _gl.VertexAttribPointer(0, 3, GLEnum.Float, false, 3 * sizeof(float), nint.Zero);
-        _gl.EnableVertexAttribArray(0);
-
-        _gl.BindVertexArray(0);
-        _gl.BindBuffer(GLEnum.ArrayBuffer, 0);
-        _gl.BindBuffer(GLEnum.ElementArrayBuffer, 0);
+        _circle.UpdateProjection(projectionMatrix);
     }
 
     private void InitializeFrame(uint width, uint height)
@@ -217,8 +95,7 @@ public sealed class SceneComponent : IDisposable
         if (_sceneFramebuffer == 0)
         {
             CreateFramebuffer(width, height);
-            InitializeShaders();
-            CreateShapes();
+            UpdateProjectionMatrix(width, height);
 
             _frameWidth = width;
             _frameHeight = height;
@@ -227,6 +104,7 @@ public sealed class SceneComponent : IDisposable
         if (_frameWidth != width || _frameHeight != height)
         {
             ResizeFramebuffer(width, height);
+            UpdateProjectionMatrix(width, height);
 
             _frameWidth = width;
             _frameHeight = height;
@@ -324,36 +202,12 @@ public sealed class SceneComponent : IDisposable
         if (_sceneColorTexture != 0)
             _gl.DeleteTexture(_sceneColorTexture);
 
-        if (_fragmentShader != 0)
-            _gl.DeleteShader(_fragmentShader);
-
-        if (_vertexShader != 0)
-            _gl.DeleteShader(_vertexShader);
-
-        if (_shaderProgram != 0)
-            _gl.DeleteProgram(_shaderProgram);
-
         if (_sceneRenderBufferObject != 0)
             _gl.DeleteRenderbuffer(_sceneRenderBufferObject);
-
-        if (_vao != 0)
-            _gl.DeleteVertexArray(_vao);
-
-        if (_ebo != 0)
-            _gl.DeleteBuffer(_ebo);
-
-        if (_vbo != 0)
-            _gl.DeleteBuffer(_vbo);
 
         _sceneFramebuffer = 0;
         _sceneRenderBufferObject = 0;
         _sceneColorTexture = 0;
-        _shaderProgram = 0;
-        _fragmentShader = 0;
-        _vertexShader = 0;
-        _vbo = 0;
-        _vao = 0;
-        _ebo = 0;
 
         _disposed = true;
     }
