@@ -209,6 +209,8 @@ public sealed class SceneComponent : IDisposable
         _sceneRenderBufferObject = 0;
         _sceneColorTexture = 0;
 
+        _circle.Dispose();
+
         _disposed = true;
     }
 }
