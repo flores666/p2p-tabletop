@@ -1,5 +1,6 @@
 using System.Numerics;
 using ImGuiNET;
+using P2PVTT.Events;
 using Silk.NET.OpenGL;
 
 namespace P2PVTT.Components.Scene;
@@ -7,7 +8,6 @@ namespace P2PVTT.Components.Scene;
 public sealed class SceneComponent : IDisposable
 {
     private readonly GL _gl;
-    private readonly Circle _circle;
 
     private uint _sceneFramebuffer;
     private uint _sceneColorTexture;
@@ -17,10 +17,12 @@ public sealed class SceneComponent : IDisposable
     private uint _frameWidth;
     private uint _frameHeight;
 
+    private List<Circle> _circles;
+
     public SceneComponent(GL gl)
     {
         _gl = gl;
-        _circle = new Circle(gl, 0, 0, 1, new Vector4(1, 1, 1, 1));
+        _circles = new List<Circle>();
     }
 
     public void Render(int width, int height, int x, int y)
@@ -73,21 +75,32 @@ public sealed class SceneComponent : IDisposable
                 | ClearBufferMask.StencilBufferBit
         );
 
-        _circle.Draw();
+        for (var i = 0; i < _circles.Count; i++)
+        {
+            _circles[i].Draw();
+        }
 
         _gl.BindFramebuffer(GLEnum.Framebuffer, 0);
     }
 
     private void UpdateProjectionMatrix(uint width, uint height)
     {
-        var projectionMatrix = Matrix4x4.CreatePerspectiveFieldOfView(
+        var projectionMatrix = CalculateProjectionMatrix(width, height);
+
+        for (var i = 0; i < _circles.Count; i++)
+        {
+            _circles[i].UpdateProjection(projectionMatrix);
+        }
+    }
+
+    private Matrix4x4 CalculateProjectionMatrix(uint width, uint height)
+    {
+        return Matrix4x4.CreatePerspectiveFieldOfView(
             Single.DegreesToRadians(90),
             (float)width / height,
             0.1f,
             40f
         );
-
-        _circle.UpdateProjection(projectionMatrix);
     }
 
     private void InitializeFrame(uint width, uint height)
@@ -95,7 +108,6 @@ public sealed class SceneComponent : IDisposable
         if (_sceneFramebuffer == 0)
         {
             CreateFramebuffer(width, height);
-            UpdateProjectionMatrix(width, height);
 
             _frameWidth = width;
             _frameHeight = height;
@@ -209,8 +221,20 @@ public sealed class SceneComponent : IDisposable
         _sceneRenderBufferObject = 0;
         _sceneColorTexture = 0;
 
-        _circle.Dispose();
+        for (var i = 0; i < _circles.Count; i++)
+        {
+            _circles[i].Dispose();
+        }
 
         _disposed = true;
+    }
+
+    public void HandleTokenCreatedEvent(object? sender, TokenCreatedEvent e)
+    {
+        var circle = new Circle(_gl, 0, 0, 0.5f, new Vector4(1, 1, 1, 256));
+        circle.SetTexture(e.TextureId);
+        circle.UpdateProjection(CalculateProjectionMatrix(_frameWidth, _frameHeight));
+
+        _circles.Add(circle);
     }
 }

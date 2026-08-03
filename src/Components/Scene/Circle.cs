@@ -12,26 +12,39 @@ public class Circle : IShape, IDisposable
 
         layout (location = 0) in vec3 FragPos;
 
-        layout (location = 3) uniform float CenterX;
-        layout (location = 4) uniform float CenterY;
-        layout (location = 5) uniform float CircleRadius;
-        layout (location = 6) uniform vec4 Color;
+        uniform float CenterX;
+        uniform float CenterY;
+        uniform float CircleRadius;
+        uniform vec4 Color;
+        uniform sampler2D Texture;
+        uniform uint TextureSet;
 
         out vec4 FragColor;
 
         void main()
         {
-            vec2 center = vec2(CenterX, CenterY);
-            float distanceToCenter = distance(FragPos.xy, center);
-
+            float distanceToCenter = distance(FragPos.xy, vec2(CenterX, CenterY));
             if (distanceToCenter <= CircleRadius)
             {
-                FragColor = Color;
+                if (TextureSet == 1)
+                {
+                    float innerRadius = CircleRadius * 0.95f;
+                    if (distanceToCenter <= innerRadius)
+                    {
+                        float u = (FragPos.x - CenterX + innerRadius) / (innerRadius * 2);
+                        float v = (-FragPos.y - CenterY + innerRadius) / (innerRadius * 2);
+                        vec4 texColor = texture(Texture, vec2(u, v));
+                        FragColor = texColor;
+
+                        return;
+                    }
+               }
+
+               FragColor = Color;
+               return;
             }
-            else
-            {
-                FragColor = vec4(1.0, 1.0, 1.0, 0.0);
-            }
+                
+            FragColor = vec4(1.0, 1.0, 1.0, 0.0);
         }
         """;
     private const string _vertexShaderCode = """
@@ -49,7 +62,6 @@ public class Circle : IShape, IDisposable
         }
         """;
 
-    private uint _fragmentShader;
     private uint _shaderProgram;
 
     private int _xLocation = int.MinValue;
@@ -57,7 +69,6 @@ public class Circle : IShape, IDisposable
     private int _radiusLocation = int.MinValue;
     private int _colorLocation = int.MinValue;
 
-    private uint _vertexShader;
     private uint _vbo;
     private uint _vao;
     private uint _ebo;
@@ -69,6 +80,7 @@ public class Circle : IShape, IDisposable
     private readonly Vector4 _color;
     private float _centerX;
     private float _centerY;
+    private uint _texture;
 
     public Circle(GL gl, float centerX, float centerY, float radius, Vector4 color)
     {
@@ -89,11 +101,15 @@ public class Circle : IShape, IDisposable
 
         _gl.BindVertexArray(_vao);
 
+        _gl.ActiveTexture(GLEnum.Texture2D);
+        _gl.BindTexture(GLEnum.Texture2D, _texture);
+
         unsafe
         {
             _gl.DrawElements(GLEnum.Triangles, 3, GLEnum.UnsignedInt, null);
         }
 
+        _gl.BindTexture(GLEnum.Texture2D, _texture);
         _gl.BindVertexArray(0);
     }
 
@@ -197,25 +213,25 @@ public class Circle : IShape, IDisposable
 
     private void InitializeShaders()
     {
-        _fragmentShader = _gl.CreateShader(GLEnum.FragmentShader);
-        _gl.ShaderSource(_fragmentShader, _fragmentShaderCode);
-        _gl.CompileShader(_fragmentShader);
+        var fragmentShader = _gl.CreateShader(GLEnum.FragmentShader);
+        _gl.ShaderSource(fragmentShader, _fragmentShaderCode);
+        _gl.CompileShader(fragmentShader);
 
-        var shaderLog = _gl.GetShaderInfoLog(_fragmentShader);
+        var shaderLog = _gl.GetShaderInfoLog(fragmentShader);
         if (!string.IsNullOrEmpty(shaderLog))
             Console.WriteLine("SHADER LOG: " + shaderLog);
 
-        _vertexShader = _gl.CreateShader(GLEnum.VertexShader);
-        _gl.ShaderSource(_vertexShader, _vertexShaderCode);
-        _gl.CompileShader(_vertexShader);
+        var vertexShader = _gl.CreateShader(GLEnum.VertexShader);
+        _gl.ShaderSource(vertexShader, _vertexShaderCode);
+        _gl.CompileShader(vertexShader);
 
-        shaderLog = _gl.GetShaderInfoLog(_vertexShader);
+        shaderLog = _gl.GetShaderInfoLog(vertexShader);
         if (!string.IsNullOrEmpty(shaderLog))
             Console.WriteLine("SHADER LOG: " + shaderLog);
 
         _shaderProgram = _gl.CreateProgram();
-        _gl.AttachShader(_shaderProgram, _fragmentShader);
-        _gl.AttachShader(_shaderProgram, _vertexShader);
+        _gl.AttachShader(_shaderProgram, fragmentShader);
+        _gl.AttachShader(_shaderProgram, vertexShader);
 
         _gl.LinkProgram(_shaderProgram);
 
@@ -226,8 +242,8 @@ public class Circle : IShape, IDisposable
         if (!string.IsNullOrEmpty(pLog))
             Console.WriteLine($"Program log: {pLog}");
 
-        _gl.DeleteShader(_fragmentShader);
-        _gl.DeleteShader(_vertexShader);
+        _gl.DeleteShader(fragmentShader);
+        _gl.DeleteShader(vertexShader);
     }
 
     public void UpdateProjection(Matrix4x4 projection)
@@ -250,16 +266,27 @@ public class Circle : IShape, IDisposable
         _gl.UseProgram(0);
     }
 
+    public void SetTexture(uint textureId)
+    {
+        var location = _gl.GetUniformLocation(_shaderProgram, "Texture");
+        if (location == -1)
+        {
+            throw new ArgumentException("Location of the texture is not found");
+        }
+        var setLoc = _gl.GetUniformLocation(_shaderProgram, "TextureSet");
+
+        _gl.UseProgram(_shaderProgram);
+        _gl.Uniform1(location, textureId);
+        _gl.Uniform1(setLoc, 1u);
+        _gl.UseProgram(0);
+
+        _texture = textureId;
+    }
+
     public void Dispose()
     {
         if (_disposed)
             return;
-
-        if (_fragmentShader != 0)
-            _gl.DeleteShader(_fragmentShader);
-
-        if (_vertexShader != 0)
-            _gl.DeleteShader(_vertexShader);
 
         if (_shaderProgram != 0)
             _gl.DeleteProgram(_shaderProgram);
@@ -273,9 +300,11 @@ public class Circle : IShape, IDisposable
         if (_vbo != 0)
             _gl.DeleteBuffer(_vbo);
 
+        if (_texture != 0)
+            _gl.DeleteTexture(_texture);
+
+        _texture = 0;
         _shaderProgram = 0;
-        _fragmentShader = 0;
-        _vertexShader = 0;
         _vbo = 0;
         _vao = 0;
         _ebo = 0;

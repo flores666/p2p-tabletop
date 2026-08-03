@@ -4,7 +4,6 @@ using P2PVTT;
 using P2PVTT.Components;
 using P2PVTT.Components.MainMenu;
 using P2PVTT.Components.Scene;
-using P2PVTT.GameEngine;
 using P2PVTT.Services;
 using Silk.NET.Input;
 using Silk.NET.Maths;
@@ -29,7 +28,6 @@ internal class Program
     private static SceneComponent _scene = null!;
     private static MainLayout _layout;
     private static TextureLoader _texLoader = null!;
-    private static GameState _gameState = null!;
 
     private static void Main(string[] args)
     {
@@ -90,7 +88,6 @@ internal class Program
             kb.KeyDown += OnKeyDown;
         }
 
-        _gameState = new GameState();
         _controller = new ImGuiController(_gl = _window.CreateOpenGL(), _window, _inputContext);
 
         ApplyTheme();
@@ -105,7 +102,7 @@ internal class Program
         // When scene is implemented delete next row. TokenInspectorComponent
         // displays info only when token picked from scene
         _topPanel.TokenLoader.TokenCreated += _tokenInspector.HandleTokenCreatedEvent;
-        _topPanel.TokenLoader.TokenCreated += _gameState.HandleTokenCreatedEvent;
+        _topPanel.TokenLoader.TokenCreated += _scene.HandleTokenCreatedEvent;
 
         _gl.ClearColor(AppBackground.X, AppBackground.Y, AppBackground.Z, AppBackground.W);
 
