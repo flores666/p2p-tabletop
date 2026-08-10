@@ -27,7 +27,6 @@ internal class Program
     private static MainMenuComponent _topPanel = null!;
     private static SceneComponent _scene = null!;
     private static MainLayout _layout;
-    private static TextureLoader _texLoader = null!;
 
     private static void Main(string[] args)
     {
@@ -93,16 +92,14 @@ internal class Program
         ApplyTheme();
         _layout = CalculateMainLayout();
 
-        _texLoader = new TextureLoader(_gl);
-
-        _topPanel = new MainMenuComponent(_gl, _texLoader);
+        _topPanel = new MainMenuComponent(_gl);
         _tokenInspector = new TokenInspectorComponent();
         _scene = new SceneComponent(_gl);
 
         // When scene is implemented delete next row. TokenInspectorComponent
         // displays info only when token picked from scene
-        _topPanel.TokenLoader.TokenCreated += _tokenInspector.HandleTokenCreatedEvent;
-        _topPanel.TokenLoader.TokenCreated += _scene.HandleTokenCreatedEvent;
+        _topPanel.TokenCreated += _tokenInspector.HandleTokenCreatedEvent;
+        _topPanel.TokenCreated += _scene.HandleTokenCreatedEvent;
 
         _gl.ClearColor(AppBackground.X, AppBackground.Y, AppBackground.Z, AppBackground.W);
 

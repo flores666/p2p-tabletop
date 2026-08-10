@@ -203,6 +203,15 @@ public sealed class SceneComponent : IDisposable
         _gl.BindFramebuffer(GLEnum.Framebuffer, 0);
     }
 
+    public void HandleTokenCreatedEvent(object? sender, TokenCreatedEvent e)
+    {
+        var circle = new Circle(_gl, 0, 0, 0.5f, new Vector4(1, 1, 1, 256));
+        circle.SetTexture(e.TextureId);
+        circle.UpdateProjection(CalculateProjectionMatrix(_frameWidth, _frameHeight));
+
+        _circles.Add(circle);
+    }
+
     public void Dispose()
     {
         if (_disposed)
@@ -227,14 +236,5 @@ public sealed class SceneComponent : IDisposable
         }
 
         _disposed = true;
-    }
-
-    public void HandleTokenCreatedEvent(object? sender, TokenCreatedEvent e)
-    {
-        var circle = new Circle(_gl, 0, 0, 0.5f, new Vector4(1, 1, 1, 256));
-        circle.SetTexture(e.TextureId);
-        circle.UpdateProjection(CalculateProjectionMatrix(_frameWidth, _frameHeight));
-
-        _circles.Add(circle);
     }
 }

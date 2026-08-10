@@ -1,19 +1,22 @@
 using System.Numerics;
 using Components.TopPanel.TokenLoader;
 using ImGuiNET;
-using P2PVTT.Services;
+using P2PVTT.Events;
 using Silk.NET.OpenGL;
 
 namespace P2PVTT.Components.MainMenu;
 
 public class MainMenuComponent
 {
-    private const string DemoPopupName = "Demo";
-    public readonly TokenLoaderComponent TokenLoader;
+    public event EventHandler<TokenCreatedEvent>? TokenCreated;
 
-    public MainMenuComponent(GL gl, TextureLoader tl)
+    private const string DemoPopupName = "Demo";
+    private TokenLoaderComponent? _tokenLoader;
+    private GL _gl;
+
+    public MainMenuComponent(GL gl)
     {
-        TokenLoader = new TokenLoaderComponent(gl, tl);
+        _gl = gl;
     }
 
     public void Render(int width, int height, int x, int y)
@@ -39,9 +42,30 @@ public class MainMenuComponent
 
         ImGui.SameLine();
 
-        TokenLoader.Render(550, 600);
+        RenderTokenLoader();
 
         ImGui.End();
+    }
+
+    private void RenderTokenLoader()
+    {
+        var openTokens = false;
+
+        if (ImGui.Button("Load Token"))
+        {
+            openTokens = true;
+
+            if (_tokenLoader == null)
+            {
+                _tokenLoader = new TokenLoaderComponent(_gl, new Services.TextureLoader(_gl));
+                _tokenLoader.TokenCreated += TokenCreated;
+            }
+        }
+
+        if (_tokenLoader?.Render(openTokens, 550, 600) is false)
+        {
+            _tokenLoader = null;
+        }
     }
 
     private void RenderDemoWindow()

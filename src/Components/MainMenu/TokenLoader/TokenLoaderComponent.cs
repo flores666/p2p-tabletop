@@ -23,9 +23,10 @@ public class TokenLoaderComponent
     private GL _gl;
     private readonly TextureLoader _texLoader;
 
+    private bool _closed;
+
     private Vector2 FramePadding => ImGui.GetStyle().FramePadding;
 
-    private event EventHandler<TokenImagePickedEvent>? _tokenImagePicked;
     public event EventHandler<TokenCreatedEvent>? TokenCreated;
 
     public TokenLoaderComponent(GL gl, TextureLoader texLoader)
@@ -41,41 +42,23 @@ public class TokenLoaderComponent
         {
             Search[i] = home[i];
         }
-
-        AddEventHandlers();
     }
 
-    public void Render(int width, int height)
+    public bool Render(bool openPopup, int width, int height)
     {
         _windowWidth = width;
         _windowHeight = height;
 
-        var buttonPressed = ImGui.Button("Load Token");
+        if (!_closed)
+            RenderTokenCreatorPopup(openPopup, width, height);
 
-        RenderTokenCreatorPopup(buttonPressed, width, height);
-    }
-
-    private void AddEventHandlers()
-    {
-        _tokenImagePicked += (object? _, TokenImagePickedEvent _) =>
-        {
-            ImGui.CloseCurrentPopup();
-        };
-
-        TokenCreated += (object? _, TokenCreatedEvent _) =>
-        {
-            ImGui.CloseCurrentPopup();
-        };
-
-        _tokenImagePicked += ChangeTokenImage;
+        return !_closed;
     }
 
     private void RenderTokenCreatorPopup(bool openPopup, int width, int height)
     {
         if (openPopup)
-        {
             ImGui.OpenPopup(UsefulVars.SharedPopupName);
-        }
 
         if (ImGui.IsPopupOpen(UsefulVars.SharedPopupName))
         {
@@ -99,6 +82,8 @@ public class TokenLoaderComponent
 
             ImGui.EndPopup();
         }
+        else
+            Close();
     }
 
     private void RenderFinalButtons()
@@ -114,8 +99,7 @@ public class TokenLoaderComponent
 
         if (ImGui.Button(cancelButtonText))
         {
-            DeleteTexture();
-            ImGui.CloseCurrentPopup();
+            Close();
         }
 
         ImGui.SameLine();
@@ -126,6 +110,8 @@ public class TokenLoaderComponent
                 null,
                 new TokenCreatedEvent(Guid.NewGuid(), _tokenName, _textureId)
             );
+
+            Close();
         }
     }
 
@@ -288,7 +274,8 @@ public class TokenLoaderComponent
                     FilePickerFlags.Images,
                     (fileName) =>
                     {
-                        _tokenImagePicked?.Invoke(this, new TokenImagePickedEvent(fileName));
+                        LoadTokenTextureOnce(fileName);
+                        ImGui.CloseCurrentPopup();
                     }
                 );
                 ImGui.TreePop();
@@ -338,14 +325,15 @@ public class TokenLoaderComponent
         return size;
     }
 
-    private void ChangeTokenImage(object? sender, TokenImagePickedEvent e)
-    {
-        LoadTokenTextureOnce(e.Path);
-    }
-
     private void DeleteTexture()
     {
         _gl.DeleteTexture(_textureId);
         _textureId = 0;
+    }
+
+    private void Close()
+    {
+        _closed = true;
+        ImGui.CloseCurrentPopup();
     }
 }
